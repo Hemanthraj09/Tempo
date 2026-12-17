@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      allow delete: if owner();
+      allow get: if owner() && request.auth.token.email_verified == true;
+      allow create, update: if owner() && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['schema','data'])
+        && request.resource.data.schema == 1
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 950000;
+    }
+  }
+}

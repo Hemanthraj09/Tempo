@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="10dp" android:gravity="center_vertical">
+    <TextView android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/widget_title" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" android:maxLines="1"/>
+    <TextView android:id="@+id/amount" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/widget_open" android:textColor="#FFFFFF" android:textSize="21sp" android:ellipsize="end" android:maxLines="1" android:textStyle="bold"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="13sp" android:autoSizeMaxTextSize="21sp" android:autoSizeStepGranularity="1sp"/>
+    <ProgressBar android:id="@+id/bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent"
+        android:layout_height="9dp" android:progressTint="#FF5928" android:progressBackgroundTint="#777777"/>
+    <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#FFFFFF" android:textSize="12sp" android:ellipsize="end" android:maxLines="1"/>
+</LinearLayout>

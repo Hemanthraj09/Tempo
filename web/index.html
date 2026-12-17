@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<title>Tempo · Gym attendance</title>
+<link rel="icon" href="media/mark.svg">
+<link rel="preload" href="media/dm.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="media/tempo.webp" as="image">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div id="boot" role="status" aria-label="Loading Tempo">
+  <div class="frame"><div class="shimmer"></div><div class="shimmer"></div><div class="shimmer"></div></div>
+</div>
+<header></header>
+<main></main>
+<dialog id="sheet"></dialog>
+<dialog id="builder" aria-label="Workout builder"></dialog>
+<dialog id="context" aria-label="Visit actions"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
