@@ -5,14 +5,16 @@ A single-gym attendance tracker for Android. The native Java layer registers a G
 ## Try it
 
 - Run `node tools/standalone.js` and open `dist/Tempo.html` in Chrome for a standalone preview. Choose **Explore demo history** on the first screen to try sample visits. Use **Demo → Use personal history** to switch back. Browser storage is separate from the app.
-- Install the locally built `dist/Tempo-debug.apk` on Android 8 or newer with Google Play services and an updated System WebView. This is a debug-signed build for testing.
+- Download [Tempo v1.0 for Android](https://github.com/Hemanthraj09/Tempo/releases/download/v1.0/Tempo-v1.0.apk) or use the locally built `dist/Tempo-debug.apk`. Use Android 8 or newer with Google Play services and an updated System WebView. This build uses the same debug signing key as v0.7 for in-place updates. Back up your history first and install over the existing app.
 - First choose your training days. All other days are rest days. Choose a split or type your own labels, then set **Carry missed workouts forward**. The number of training days becomes your initial weekly goal. Setup is local and does not require an account.
 - Tap **Set up gym**. Use your current location at the gym or tap the map. Check the pin, gym name, radius and minimum stay. Keep automatic detection checked and save.
 - Allow precise location, then follow the background prompt. On newer Android versions open **Permissions → Location → Allow all the time**. Return to Tempo and check for **Tracking on**. You can pause in Settings.
 - To correct a visit, open the calendar, tap the day and select the visit. Use **+** to enter a missed visit. Change your weekly goal under Settings.
 - In Progress, select Week, Month or Year and browse with the arrows. Replay shows highlights for the selected period. The browser saves a JPEG, and Android opens the share sheet.
 
-## What's new in 0.7
+## Tempo 1.0
+
+This release packages the 0.7 improvements with Android version code 9. The attendance format and account sync are unchanged.
 
 - Home, Calendar, Progress and Settings remember where you left off when you switch tabs. Calendar and Progress keep their selected dates.
 - Use **Settings → Your gym → Automatic detection** to pause or resume the saved gym. Its pin, radius and minimum stay remain on this phone.

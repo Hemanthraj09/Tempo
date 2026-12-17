@@ -1,6 +1,6 @@
 # Tempo | Project handoff for a new session
 
-Last updated 17 December 2026. Current Android beta 0.7.0, versionCode 8. This document is designed to be pasted into a new AI chat. A new chat still needs the actual project files to build or edit the app. The Markdown is a map of the working tree, not a source archive.
+Last updated 17 December 2026. Current Android release 1.0, versionCode 9. This document is designed to be pasted into a new AI chat. A new chat still needs the actual project files to build or edit the app. The Markdown is a map of the working tree, not a source archive.
 
 ## Read this first
 
@@ -8,7 +8,15 @@ You are continuing Tempo, an Android gym attendance tracker for a small beta of 
 
 The owner explicitly asked for this file to be updated with every project update. AGENTS.md repeats that instruction. Change this handoff alongside code, rules, configuration, tests or releases. Keep the current version, migration behavior, verification results and outstanding work accurate. Never paste private keys, Firebase login tokens, passwords, user attendance, emails or gym coordinates here.
 
-**Where to pick up** — A signed debug APK has been built, the owner-only Firestore rules are live and local tests passed. No physical phone or live user sign-in was used to confirm this build. Start with the device acceptance checklist below, especially an in-place upgrade from 0.6 with real attendance. Do not claim a real Google sign-in, email delivery, phone backup or cross-device restore has succeeded until somebody actually checks it. No new features beyond v0.7 have been authorized by this handoff.
+**Where to pick up** — A signed, non-debuggable APK has been built, the owner-only Firestore rules are live and local tests passed. No physical phone or live user sign-in was used to confirm this build. Start with the device acceptance checklist below, especially an in-place upgrade from 0.7 with real attendance. Do not claim a real Google sign-in, email delivery, phone backup or cross-device restore has succeeded until somebody actually checks it. No new features beyond v1.0 have been authorized by this handoff.
+
+## 1.0 GitHub release
+
+The owner chose the exact tag `v1.0` for the first [GitHub release](https://github.com/Hemanthraj09/Tempo/releases/tag/v1.0). The downloadable asset is [Tempo-v1.0.apk](https://github.com/Hemanthraj09/Tempo/releases/download/v1.0/Tempo-v1.0.apk). The APK is attached to the release separately from source control. The 0.7 maintenance changes below are included. Android versionName is 1.0, versionCode is 9, and MainActivity uses TempoGym/1.0. No app data format or feature changes were made for this version bump.
+
+Use the release variant with R8 and resource shrinking. The Gradle property `-PtempoBetaSigning=true` opts into using the established local debug signing identity for direct APK upgrades. Without it the release variant remains unsigned. The APK is non-debuggable. Protect the original signing key. An unrelated machine's debug key will break upgrade compatibility. Do not use this signing setup for Play publication.
+
+The release build and lint passed with 0 errors and 15 warnings. The Android unit suite runs against debug, with 30 passing tests. The 25 Node tests, standalone and mobile/desktop Chrome checks passed. Checked the APK package, version, absence of the debuggable flag, signing certificate match to 0.7, Firebase resource names and all 14 JavaScript interface method names in the R8 mapping. A physical-device upgrade, authentication, background location and battery measurements remain unverified.
 
 ## 0.7 maintenance pass
 
@@ -32,10 +40,10 @@ The owner explicitly requested removing exercise logging. Keep attendance and wo
 
 - On the original Windows machine use `$HOME\OneDrive\Desktop\files\project\Gym_tracker`. Git remote `origin` targets https://github.com/Hemanthraj09/Tempo.git on branch main. Run `git status --short --branch` and `git log -1` before continuing. Generated APK, HTML, docs/screens, signing keys and google-services.json are excluded from Git. Regenerate outputs on a clean checkout.
 - Android package and namespace `app.tempo.gym`. Root project `Tempo`. There is no nested app module. Minimum SDK 26, compile and target SDK 36, Java source 17, JDK 21, Gradle wrapper 9.3.1, Android Gradle plugin 9.1.1.
-- `dist/Tempo-debug.apk` is the installable v0.7.0 debug build. Size 9,620,727 bytes. SHA-256 file checksum `D8381154E0EE119A58F1255A23550EA662929FA231EDB3985ECDBFE1216139C3`. This checksum changes each build and is different from the signing certificate fingerprint.
+- `dist/Tempo-v1.0.apk` is the signed release. Size 2,398,650 bytes. SHA-256 file checksum `5E8908BF9CDA124C0B4A95F6A57B7D7871F8474851731781D776DC2EB8143A99`. Compare this with the downloaded GitHub asset. The file hash differs from the signing certificate fingerprint.
 - `dist/Tempo.html` is the generated desktop preview. The preview supports local data and demo mode. It does not use native authentication, Android geofencing, widgets or notification delivery. Test the APK on Android for those.
-- Previous Android build 0.6.0 used versionCode 7. v0.7 was checked against its signing certificate and matches. Install over the previous version. Never uninstall, clear storage, regenerate the signing key or change the application ID to solve an upgrade error. If Android refuses the update, inspect package, version code and signer first.
-- This is a debug build. Keep the current debug keystore on the original computer safe. Do not distribute the private key. A different computer may silently generate a different key. Plan a separate release signing and beta data transfer strategy before Play publication.
+- Previous Android build 0.7.0 used versionCode 8. v1.0 was checked against its signing certificate and matches. Install over the previous version. Never uninstall, clear storage, regenerate the signing key or change the application ID to solve an upgrade error. If Android refuses the update, inspect package, version code and signer first.
+- The original debug APK in dist was the v0.7 signing reference. Keep the current debug keystore on the original computer safe. Do not distribute the private key. A different computer may silently generate a different key. Plan a separate release signing and beta data transfer strategy before Play publication.
 - `README.md` provides a quick start. `docs/power.md` covers background behavior. `docs/splits.md` records split research. `docs/artwork.md` contains artwork notes. `docs/screens/` contains generated screenshots with synthetic data.
 
 ## How the user upgrades without losing visits
@@ -110,7 +118,7 @@ Run from the workspace root. This machine has JDK 21 and SDK 36 in the paths bel
 $env:JAVA_HOME="$HOME\AppData\Local\Android\jdk-21.0.12.1+1"
 $env:ANDROID_HOME="$HOME\AppData\Local\Android\Sdk"
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
-.\gradlew.bat --console=plain assembleDebug testDebugUnitTest lintDebug
+.\gradlew.bat --console=plain -PtempoBetaSigning=true assembleRelease testDebugUnitTest lintRelease
 npm.cmd test
 node tools/standalone.js
 node tests/standalone.js
@@ -123,14 +131,14 @@ The browser suite regenerates docs/screens using a fixed test calendar and mock 
 Before replacing the distributed APK check the old and new certificate fingerprints and version. Keep the old file available for comparison. Only copy after a successful build and matching signer.
 
 ```powershell
-$apk="build/outputs/apk/debug/Tempo-debug.apk"
+$apk="build/outputs/apk/release/Tempo-release.apk"
 $signer="$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat"
 $old=& $signer verify --print-certs dist/Tempo-debug.apk | Select-String "certificate SHA-256 digest"
 $new=& $signer verify --print-certs $apk | Select-String "certificate SHA-256 digest"
 if (!$new -or "$old" -ne "$new") { throw "Signing certificate mismatch" }
 & "$env:ANDROID_HOME\build-tools\36.0.0\aapt.exe" dump badging $apk | Select-Object -First 1
-Copy-Item -LiteralPath $apk -Destination dist/Tempo-debug.apk
-Get-FileHash dist/Tempo-debug.apk
+Copy-Item -LiteralPath $apk -Destination dist/Tempo-v1.0.apk
+Get-FileHash dist/Tempo-v1.0.apk
 ```
 
 ## Test evidence and open work
@@ -143,7 +151,7 @@ Get-FileHash dist/Tempo-debug.apk
 
 ### Next acceptance pass
 
-1. Check the v0.6 upgrade and export flow above. Verify local data before signing in, immediately after copying and after a restart. Compare unique visit IDs, days, total minutes and plan.
+1. Check the v0.7 upgrade and export flow above. Verify local data before signing in, immediately after copying and after a restart. Compare unique visit IDs, days, total minutes and plan.
 2. With disposable testers cover Google chooser cancel and success, email signup, verification, reset, bad passwords, logout, guest return, account switching and persistent login. Confirm another user's widgets, notifications, profile and history do not appear. Test deletion only on a disposable identity with approval.
 3. Sign into the same verified test account on a second phone. Check schedule restore and local-only pin. Add independent offline visits on each phone. Reconnect and verify both appear once. Try concurrent edits, profile photo, JSON restore and sync failures on disposable data.
 4. Switch between scrolled tabs with a previous month and week selected. Pause the gym, restart, resume and confirm the same pin, radius and duration. Verify entry, dwell and exit while locked, a sub-threshold drive-by, GPS disabled, permission revocation, phone reboot, tracking reconnect and a second visit on the same date. Check reminder lateness, rest days, weekly goal completion, widget refresh on delete and midnight rollover. Log model, OS and time deltas without private coordinates.

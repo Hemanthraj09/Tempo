@@ -88,7 +88,7 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        settings.setUserAgentString(settings.getUserAgentString()+" TempoGym/0.7 (app.tempo.gym)");
+        settings.setUserAgentString(settings.getUserAgentString()+" TempoGym/1.0 (app.tempo.gym)");
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req) {
                 if("www.openstreetmap.org".equals(req.getUrl().getHost()) && req.hasGesture())

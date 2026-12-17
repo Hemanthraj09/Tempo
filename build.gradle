@@ -10,11 +10,15 @@ android {
         applicationId 'app.tempo.gym'
         minSdk 26
         targetSdk 36
-        versionCode 8
-        versionName "0.7.0"
+        versionCode 9
+        versionName "1.0"
     }
     buildTypes {
         release {
+            // Preserve installed testers' signing identity only for direct APK updates.
+            if (providers.gradleProperty("tempoBetaSigning").orNull == "true") {
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
