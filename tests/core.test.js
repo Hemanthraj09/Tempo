@@ -47,6 +47,14 @@ test('bad dates and out-of-range times cannot break Android reminders or widgets
   assert.equal(data.config.plans,undefined)
   assert.equal(data.config.reminders,undefined)
 })
+test('smart tracking and reminder options restore without transient overrides',()=>{
+  const reminders={on:true,time:'16:00',adaptive:true,late:true,weekly:false,comeback:false,summary:true,changes:true,quiet:true,quietFrom:'22:10',quietTo:'07:00'}
+  const {config}=parseBackup(JSON.stringify({visits:[],config:{adaptiveTracking:true,learnAllDay:false,trackNow:true,reminders}}))
+  assert.equal(config.adaptiveTracking,true)
+  assert.equal(config.learnAllDay,false)
+  assert.equal(config.trackNow,undefined)
+  assert.deepEqual(config.reminders,reminders)
+})
 test('uid and backup parsing validate and sanitize payloads',()=>{
   const a=uid(), b=uid()
   assert.notEqual(a,b)

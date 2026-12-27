@@ -352,7 +352,10 @@ form .primary{margin-top:4px}
 .signalList small{text-align:right}
 #trackingStatus button,#widgetResult:not(:empty){margin-top:14px}
 #widgetResult:not(:empty),#testResult:not(:empty){display:block;padding:11px 14px;background:var(--paper);border-radius:12px;font-weight:600;font-size:14px;line-height:1.4;margin-bottom:10px}
-#testResult:empty,#adaptiveHelp[hidden]{display:none}
+#testResult:empty,#adaptiveHelp[hidden],#quietHours[hidden]{display:none}
+.alertOptions .option{margin:14px 0}
+#adaptiveHelp small,#adaptiveOptions small{display:block;margin-top:7px}
+#windows small{margin:0;font-variant-numeric:tabular-nums}
 #reminders details small{display:block;margin-top:8px}
 /* Schedule setup */
 .welcome{max-width:480px;padding:30px 23px 40px;margin:auto}

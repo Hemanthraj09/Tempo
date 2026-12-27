@@ -27,7 +27,7 @@ public final class Companion extends BroadcastReceiver {
         NotificationChannel channel=nm.getNotificationChannel(CHANNEL);
         return nm.areNotificationsEnabled() && (channel==null || channel.getImportance()!=NotificationManager.IMPORTANCE_NONE);
     }
-    private static Training read(Context c,JSONObject cfg) throws JSONException {
+    static Training read(Context c,JSONObject cfg) throws JSONException {
         Training t=new Training();
         t.goal=cfg.optInt("goal",4);
         JSONArray versions=cfg.optJSONArray("plans");
@@ -48,6 +48,15 @@ public final class Companion extends BroadcastReceiver {
         JSONObject prefs=cfg.optJSONObject("reminders");
         if(prefs!=null) {
             t.adaptive=prefs.optBoolean("adaptive");
+            t.late=prefs.optBoolean("late");
+            t.weekly=prefs.optBoolean("weekly",true);
+            t.comeback=prefs.optBoolean("comeback",true);
+            if(prefs.optBoolean("quiet")) {
+                try {
+                    t.quietFrom=LocalTime.parse(prefs.optString("quietFrom","22:00"));
+                    t.quietTo=LocalTime.parse(prefs.optString("quietTo","07:00"));
+                } catch(DateTimeException ignored) { /* Invalid imported setting. */ }
+            }
             try { t.fallback=LocalTime.parse(prefs.optString("time","17:30")); }
             catch(DateTimeException ignored) { /* Keep the default for legacy imports. */ }
         }
@@ -55,7 +64,7 @@ public final class Companion extends BroadcastReceiver {
         for(int i=0;i<visits.length();i++) {
             try {
                 JSONObject v=visits.getJSONObject(i);
-                t.add(LocalDate.parse(v.getString("day")),LocalTime.parse(v.getString("time")),v.getInt("mins"));
+                t.add(LocalDate.parse(v.getString("day")),LocalTime.parse(v.getString("time")),v.getInt("mins"),v.optBoolean("estimated"));
             } catch(JSONException | DateTimeException badRow) {
                 android.util.Log.w("Tempo","Skipping invalid imported session");
             }
@@ -74,6 +83,9 @@ public final class Companion extends BroadcastReceiver {
         JSONObject prefs=cfg.optJSONObject("reminders");
         return prefs!=null && prefs.optBoolean("on") && allowed(c);
     }
+    private static boolean remindersOn(Context c,JSONObject cfg) {
+        return alertsOn(c,cfg) && cfg.optJSONObject("reminders").optBoolean("prompt",true);
+    }
     private static SharedPreferences refreshedStore;
     private static LocalDate refreshedDay;
     private static boolean refreshedAlerts;
@@ -81,7 +93,7 @@ public final class Companion extends BroadcastReceiver {
     // permission changes, a day boundary, or a missed reminder deadline.
     static synchronized boolean resume(Context c,JSONObject cfg) {
         SharedPreferences p=Store.prefs(c);
-        boolean alerts=alertsOn(c,cfg);
+        boolean alerts=remindersOn(c,cfg);
         if(p==refreshedStore && LocalDate.now().equals(refreshedDay) && alerts==refreshedAlerts
                 && (!alerts || p.getLong("due",0)>System.currentTimeMillis())) return false;
         update(c,cfg);
@@ -104,6 +116,40 @@ public final class Companion extends BroadcastReceiver {
                 .setTimeoutAfter(id==NOTICE?3*60*60*1000L:60000L).setContentIntent(launch(c)).build());
             return true;
         } catch(SecurityException blocked) { return false; }
+    }
+    static void arrived(Context c) {
+        c.getSystemService(NotificationManager.class).cancel(NOTICE);
+    }
+    static void finished(Context c,JSONObject cfg,LocalDate day,int minutes) throws JSONException {
+        if(!alertsOn(c,cfg)) return;
+        JSONObject prefs=cfg.getJSONObject("reminders");
+        if(!prefs.optBoolean("summary") && !prefs.optBoolean("changes")) return;
+        Training t=read(c,cfg);
+        if(t.quiet(LocalTime.now())) return;
+        SharedPreferences p=Store.prefs(c);
+        String today=LocalDate.now().toString();
+        if(today.equals(p.getString("recapSent",""))) return;
+        String message=prefs.optBoolean("summary")?minutes+" min at the gym · "+
+            t.weekCount(day)+" of "+t.goal+" days this week.":"";
+        String key="change"+day.getDayOfWeek();
+        boolean changed=false;
+        if(prefs.optBoolean("changes")) {
+            Routine.Day next=Routine.predict(t,day.plusWeeks(1));
+            Routine.Day old=Routine.predict(t,day.minusWeeks(2));
+            if(next.arrival!=null && old.arrival!=null &&
+                    Math.abs(Duration.between(old.arrival,next.arrival).toMinutes())>=90 &&
+                    day.toEpochDay()-p.getLong(key,0)>=28) {
+                message+=(message.isEmpty()?"":" ")+"New usual start on "+
+                    day.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL,java.util.Locale.ENGLISH)+
+                    "s around "+next.arrival+".";
+                changed=true;
+            }
+        }
+        if(!message.isEmpty() && post(c,NOTICE+2,"Tempo · Workout complete",message)) {
+            SharedPreferences.Editor edit=p.edit().putString("recapSent",today);
+            if(changed) edit.putLong(key,day.toEpochDay());
+            edit.apply();
+        }
     }
     static boolean test(Context c) {
         return post(c,NOTICE+1,"Tempo · Test reminder","Your training notifications are working.");
@@ -131,13 +177,14 @@ public final class Companion extends BroadcastReceiver {
         boolean ok=true;
         if(reminders) {
             try {
-                if(alertsOn(c,cfg)) {
+                if(remindersOn(c,cfg)) {
                     data=read(c,cfg);
                     schedule(c,manager,store,data,now);
                 } else {
                     PendingIntent old=alarm(c,PendingIntent.FLAG_NO_CREATE);
                     if(old!=null) {manager.cancel(old);old.cancel();}
                     c.getSystemService(NotificationManager.class).cancel(NOTICE);
+                    if(!alertsOn(c,cfg)) c.getSystemService(NotificationManager.class).cancel(NOTICE+2);
                     store.edit().remove("due").remove("skip").apply();
                 }
             } catch(JSONException | RuntimeException failure) {
@@ -162,7 +209,7 @@ public final class Companion extends BroadcastReceiver {
         else if(draw && reminders){
             refreshedStore=store;
             refreshedDay=now.toLocalDate();
-            refreshedAlerts=alertsOn(c,cfg);
+            refreshedAlerts=remindersOn(c,cfg);
         }
         return ok;
     }
@@ -170,8 +217,9 @@ public final class Companion extends BroadcastReceiver {
             throws JSONException {
         LocalDate day=now.toLocalDate();
         String sent=store.getString("sent","");
-        if(!t.shouldRemind(day)) c.getSystemService(NotificationManager.class).cancel(NOTICE);
-        if(t.due(now,store.getLong("due",0),sent) && post(c,NOTICE,"Tempo · Your training plan",t.message(day))) {
+        boolean inside=Adaptive.inside(store,now.toInstant().toEpochMilli());
+        if(!t.shouldRemind(day) || inside) arrived(c);
+        if(!inside && t.due(now,store.getLong("due",0),sent) && post(c,NOTICE,"Tempo · Your training plan",t.message(day))) {
             sent=day.toString();
             JSONArray log=new JSONArray(store.getString("reminderLog","[]"));
             while(log.length()>=5) log.remove(0);
@@ -183,7 +231,7 @@ public final class Companion extends BroadcastReceiver {
         PendingIntent operation=alarm(c,PendingIntent.FLAG_UPDATE_CURRENT);
         if(next==null) manager.cancel(operation);
         else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,due,operation);
-        store.edit().putLong("due",due).putString("skip",t.skipReason(day,sent)).apply();
+        store.edit().putLong("due",due).putString("skip",inside?"In gym area":t.skipReason(day,sent)).apply();
     }
     @Override public void onReceive(Context c,Intent intent) {
         String action=intent.getAction();

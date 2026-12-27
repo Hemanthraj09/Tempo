@@ -54,7 +54,7 @@ final class Accounts {
             if(copy) AccountData.copyGuest(host,id);
             Cloud.reset();
             SharedPreferences next=AccountData.local(host,id);
-            next.edit().putString("version",java.util.UUID.randomUUID().toString()).remove("tracking")
+            next.edit().putString("version",java.util.UUID.randomUUID().toString()).remove("tracking").remove("trackUntil")
                 .remove("lastEvent").remove("registeredAt").remove("retryAt").remove("retryAttempts").apply();
             AccountData.session(host).edit().putString("uid",id).putBoolean("guest",guest).apply();
             host.accountChanged();

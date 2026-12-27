@@ -97,7 +97,7 @@ export function features(ctx){
   function reminderSummary(){
     if(!native) return '<small>Preview only. Notifications run in the Android app.</small>'
     const on=cfg.reminders?.on
-    const headline=!state.notifications?'Notifications blocked':!on?'Reminders off':state.due?stampTime(state.due):'No reminder scheduled'
+    const headline=!state.notifications?'Notifications blocked':!on?'Reminders off':cfg.reminders.prompt===false?'Workout updates only':state.due?stampTime(state.due):'No reminder scheduled'
     return `<section class="deviceStatus">${tag(on&&state.notifications?'Next reminder':'Notification status')}
       <strong>${headline}</strong>
       ${on&&state.notifications&&state.skip?`<small>${esc(state.skip)}</small>`:''}
@@ -118,11 +118,30 @@ export function features(ctx){
     const prefs=cfg.reminders||{}
     modal('Smart reminders',`<form id="reminders">
       <div id="reminderStatus" role="status">${reminderSummary()}</div>
-      ${check('on','Training reminders',prefs.on)}
+      ${check('on','Smart notifications',prefs.on)}
       ${check('adaptive','Learn my usual time',prefs.adaptive!==false)}
       <label><span id="timeLabel">Reminder time</span><input type="time" required name="time" value="${esc(prefs.time||'17:30')}"></label>
-      <small id="adaptiveHelp">After three visits on the same weekday, we’ll remind you 30 minutes before your usual start. Until then we use the time above.</small>
-      <small>Once a day at most. We skip rest days, days you’ve visited and weeks when you’ve met your goal. Android may delay alerts.</small>
+      <div id="adaptiveHelp">
+        <label>Remind me<select name="timing">
+          <option value="before">30 min before my usual start</option>
+          <option value="late" ${prefs.late?'selected':''}>45 min after if I’m still away</option>
+        </select></label>
+        <small>Tempo needs three consistent visits on the same weekday. Otherwise it uses the fallback time.</small>
+      </div>
+      <small>One reminder per day. Skip rest days, gym arrivals, recorded days and completed goals. Android may delay alerts.</small>
+      <details class="alertOptions"><summary>Messages &amp; workout updates</summary>
+        ${check('prompt','Training reminder',prefs.prompt!==false)}
+        ${check('weekly','Weekly goal progress',prefs.weekly!==false)}
+        ${check('comeback','Comeback encouragement',prefs.comeback!==false)}
+        ${check('summary','Workout summary',prefs.summary)}
+        ${check('changes','Routine changes',prefs.changes)}
+        <small>Progress and encouragement personalize your reminder. After a detected exit, Tempo can send one extra update per day with your duration or a change in routine.</small>
+      </details>
+      ${check('quiet','Quiet hours',prefs.quiet)}
+      <div id="quietHours" class="pair">
+        <label>From<input name="quietFrom" type="time" required value="${esc(prefs.quietFrom||'22:00')}"></label>
+        <label>Until<input name="quietTo" type="time" required value="${esc(prefs.quietTo||'07:00')}"></label>
+      </div>
       <button class="primary wide">Save reminders</button>
       ${native?btn('testReminder','Send test notification','soft wide')+'<small id="testResult" role="status"></small>':''}
       ${state.reminderLog?.length?`<details><summary>Recent reminders</summary>${[...state.reminderLog].reverse().map(t=>`<small>Sent · ${stampTime(t)}</small>`).join('')}</details>`:''}
@@ -131,12 +150,18 @@ export function features(ctx){
     function describe(){
       document.querySelector('#timeLabel').textContent=d.adaptive.checked?'Fallback time':'Reminder time'
       document.querySelector('#adaptiveHelp').hidden=!d.adaptive.checked
+      document.querySelector('#quietHours').hidden=!d.quiet.checked
     }
     d.adaptive.onchange=describe
+    d.quiet.onchange=describe
     describe()
     f.onsubmit=e=>{
       e.preventDefault()
-      const prefs={on:d.on.checked,adaptive:d.adaptive.checked,time:d.time.value}
+      if(d.quiet.checked && d.quietFrom.value===d.quietTo.value) return toast('Choose different start and end times')
+      const prefs={on:d.on.checked,adaptive:d.adaptive.checked,time:d.time.value,late:d.timing.value==='late',
+        quietFrom:d.quietFrom.value,quietTo:d.quietTo.value}
+      for(const key of ['prompt','weekly','comeback','summary','changes','quiet']) prefs[key]=d[key].checked
+      if(prefs.on&&!prefs.prompt&&!prefs.summary&&!prefs.changes) return toast('Choose at least one notification')
       save({...cfg,reminders:prefs})
       close()
       if(native&&prefs.on&&!state.notifications) native.permission('notify')
@@ -146,10 +171,11 @@ export function features(ctx){
   function settingsRows(){
     const r=cfg.reminders
     return row('plan','calendar','Weekly plan',hasPlan?(current.carry?'Carry forward':'Fixed schedule'):'Set your workout split')+
-      row('reminders','clock','Smart reminders',!r?.on?'Off':native&&!state.notifications?'Allow notifications':native?(state.due?'Next · '+stampTime(state.due):'Check schedule'):(r.adaptive?'Adaptive · ':'')+r.time+' · Preview')+
+      row('reminders','clock','Smart reminders',!r?.on?'Off':native&&!state.notifications?'Allow notifications':r.prompt===false?'Workout updates only':native?(state.due?'Next · '+stampTime(state.due):'Check schedule'):(r.adaptive?'Adaptive · ':'')+r.time+' · Preview')+
       row('widgets','home','Home screen widgets',native?plural(widgetCount('today')+widgetCount('week'),'widget')+' added':'This week and Today')+
       row('passport','pin','Gym passport',plural(stamps.length,'stamp'))+
-      row('backup','download','Backup & restore',sandbox?'Switch to personal history to import':'Export or import local JSON')
+      row('backup','download','Backup & restore',sandbox?'Switch to personal history to import':'Export or import local JSON')+
+      (native?.updates?row('updates','download','Check for updates','Daily GitHub checks · Download settings'):'')
   }
   function handleFeature(action,value){
     switch(action){
@@ -182,6 +208,7 @@ export function features(ctx){
           native.testReminder()?'Test sent. Check your notification shade.':'Could not send. Check Android notification settings.'
         break
       case 'reminders':reminders();break
+      case 'updates':native.updates();break
       case 'backup':backupModal();break
       case 'passport':gallery();break
       case 'stamp':{

@@ -72,6 +72,10 @@ export function parseBackup(text) {
   if([50,75,100,150,200,300,500].includes(rawCfg.radius)) config.radius=rawCfg.radius
   if([10,15,20,30,45,60].includes(rawCfg.minutes)) config.minutes=rawCfg.minutes
   config.enabled=!!rawCfg.enabled && Number.isFinite(config.lat)
+  if(rawCfg.adaptiveTracking===true) {
+    config.adaptiveTracking=true
+    config.learnAllDay=rawCfg.learnAllDay===true
+  }
   if(Array.isArray(rawCfg.plans)) {
     const plans=rawCfg.plans
       .filter(p=>p && validDay(p.from) && Array.isArray(p.slots) && p.slots.length===7)
@@ -93,6 +97,13 @@ export function parseBackup(text) {
   }
   if(rawCfg.reminders && typeof rawCfg.reminders==='object' && timeRe.test(String(rawCfg.reminders.time||'17:30'))) {
     config.reminders={on:!!rawCfg.reminders.on,adaptive:rawCfg.reminders.adaptive!==false,time:String(rawCfg.reminders.time||'17:30').slice(0,5)}
+    const r=rawCfg.reminders
+    for(const k of ['prompt','late','summary','changes','weekly','comeback']) if(typeof r[k]==='boolean') config.reminders[k]=r[k]
+    if(typeof r.quietFrom==='string' && typeof r.quietTo==='string' && timeRe.test(r.quietFrom) && timeRe.test(r.quietTo)){
+      config.reminders.quietFrom=r.quietFrom.slice(0,5)
+      config.reminders.quietTo=r.quietTo.slice(0,5)
+      config.reminders.quiet=r.quiet===true && r.quietFrom!==r.quietTo
+    }
   }
   config.onboarded=Boolean(rawCfg.onboarded || config.plans?.length || visits.length)
   return {visits,config}

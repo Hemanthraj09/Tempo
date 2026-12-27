@@ -198,7 +198,9 @@ try {
   // Simulate the Android interface to exercise the first-run flow, without real permissions.
   await page.addInitScript(()=>{
     let status='setup', config={}
-    const device={notifications:false,pin:true,todayWidgets:0,weekWidgets:0}
+    const device={notifications:false,pin:true,todayWidgets:0,weekWidgets:0,routine:{
+      days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(17+i),count:i===1?1:5,rest:i===3,average:76,
+        arrival:i===1?null:'18:00',from:new Date(2026,11,17+i,17).getTime(),to:new Date(2026,11,17+i,21).getTime()}))}}
     window.cancelCount=0
     window.TempoNative={
       snapshot:()=>JSON.stringify({status,config,visits:[],...device}),
@@ -211,12 +213,16 @@ try {
       },
       refreshWidgets:()=>true,
       testReminder:()=>device.notifications,
+      updates:()=>{window.updatesOpened=true},
       cancelLocation:()=>window.cancelCount++,
       locate:()=>window.tempoPosition(19.1,72.9),
       save:json=>{
         config=JSON.parse(json)
+        if(config.trackNow) {device.routine.until=Date.now()+10800000;delete config.trackNow}
+        if(config.stopNow) {device.routine.until=0;delete config.stopNow}
         if(config.reminders?.on) device.due=new Date(2026,11,18,17,30).getTime()
-        status=config.lat==null?'setup':config.enabled?(['active','paused'].includes(status)?'active':'precise'):'paused'
+        status=config.lat==null?'setup':config.enabled?(['active','paused','scheduled'].includes(status)?'active':'precise'):'paused'
+        if(config.enabled && config.adaptiveTracking && !device.routine.until) status='scheduled'
       },
       permission:step=>{
         if(step==='notify') device.notifications=true
@@ -258,6 +264,8 @@ try {
   await click('permission:background')
   assert.equal(await page.locator('.live').innerText(),'Tracking on')
   await click('settings')
+  await click('updates')
+  assert(await page.evaluate(()=>window.updatesOpened))
   await click('health')
   await click('permission:repair')
   assert.doesNotMatch(await page.locator('#trackingStatus').innerText(),/No registration yet/)
@@ -276,14 +284,41 @@ try {
   await page.check('#reminders [name=on]')
   await click('allowNotify')
   assert(await page.isChecked('#reminders [name=on]'))
+  await page.selectOption('#reminders [name=timing]','late')
+  await page.click('.alertOptions summary')
+  await page.check('#reminders [name=summary]')
+  await page.check('#reminders [name=quiet]')
+  await page.fill('#reminders [name=quietTo]','06:45')
   await page.click('#reminders .primary')
   await click('reminders')
   assert.match(await page.locator('#reminderStatus').innerText(),/5:30/)
+  assert.equal(await page.inputValue('#reminders [name=quietTo]'),'06:45')
+  assert.equal(await page.inputValue('#reminders [name=timing]'),'late')
+  assert(await page.isChecked('#reminders [name=summary]'))
   await click('testReminder')
   assert.match(await page.locator('#testResult').innerText(),/Test sent/)
   await shot('reminder-controls')
   await click('close')
   const savedGym=()=>page.evaluate(()=>JSON.parse(TempoNative.snapshot()).config)
+  await click('routine')
+  await page.selectOption('#routine select','adaptive')
+  assert.match(await page.innerText('#windows'),/Learning · All day/)
+  await page.uncheck('#routine [name=learn]')
+  assert.match(await page.innerText('#windows'),/Learning · Off/)
+  await shot('smart-tracking')
+  await page.click('#routine .primary')
+  assert.equal((await savedGym()).adaptiveTracking,true)
+  await tab('home')
+  assert.match(await page.innerText('.setup'),/Between tracking windows/)
+  await click('tracknow')
+  assert.equal(await page.locator('.live').innerText(),'Tracking on')
+  await tab('settings')
+  await click('routine')
+  await click('stopnow')
+  await click('routine')
+  await page.selectOption('#routine select','always')
+  await page.click('#routine .primary')
+  assert.equal((await savedGym()).adaptiveTracking,false)
   const gym=await savedGym()
   const detection=page.locator('.detection')
   assert.equal(await detection.getAttribute('aria-checked'),'true')

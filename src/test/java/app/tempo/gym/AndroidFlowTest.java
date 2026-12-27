@@ -171,6 +171,73 @@ public class AndroidFlowTest {
         assertEquals(4,prefs.getInt("retryAttempts",0));
         assertFalse(prefs.contains("retryAt"));
     }
+    @Test public void adaptiveOffHoursRejectOldSignalsAndTemporaryOverrideIsLocal() throws Exception {
+        JSONObject cfg=new JSONObject().put("name","Gym").put("minutes",20).put("enabled",true)
+            .put("lat",1).put("lng",1).put("adaptiveTracking",true).put("learnAllDay",false);
+        prefs.edit().putString("version","old").putString("config",cfg.toString()).apply();
+        assertTrue(Adaptive.plan(app));
+        assertTrue(prefs.getBoolean("outside",false));
+        String idle=prefs.getString("version","");
+        assertNotEquals("old",idle);
+        Store.event(app,idle,VisitRule.DWELL,System.currentTimeMillis());
+        assertEquals(0,new JSONObject(Store.snapshot(app)).getJSONArray("visits").length());
+        prefs.edit().putLong("trackUntil",System.currentTimeMillis()+180*VisitRule.MINUTE).apply();
+        assertTrue(Adaptive.plan(app));
+        assertFalse(prefs.getBoolean("outside",true));
+        assertNotEquals(idle,prefs.getString("version",""));
+        assertEquals(prefs.getLong("trackUntil",0),prefs.getLong("boundary",0));
+        assertFalse(AccountData.read(prefs).getJSONObject("config").has("adaptiveTracking"));
+        assertFalse(AccountData.read(prefs).getJSONObject("config").has("trackUntil"));
+        assertNotNull(shadowOf(app.getSystemService(AlarmManager.class)).peekNextScheduledAlarm());
+        prefs.edit().putString("config",cfg.put("adaptiveTracking",false).toString()).apply();
+        assertFalse(Adaptive.plan(app));
+        assertNull(shadowOf(app.getSystemService(AlarmManager.class)).peekNextScheduledAlarm());
+    }
+    @Test public void arrivalSuppressesReminderAndExitSummarizesOnlyOnce() throws Exception {
+        ZonedDateTime now=ZonedDateTime.now().withSecond(0).withNano(0);
+        JSONObject cfg=new JSONObject().put("name","Gym").put("minutes",20).put("enabled",true)
+            .put("reminders",new JSONObject().put("on",true).put("summary",true).put("time",now.toLocalTime().toString()));
+        prefs.edit().putString("version","s").putString("config",cfg.toString())
+            .putLong("due",now.toInstant().toEpochMilli()).apply();
+        long start=System.currentTimeMillis()-55*VisitRule.MINUTE;
+        Store.event(app,"s",VisitRule.ENTER,start);
+        Companion.update(app,cfg);
+        assertFalse(prefs.contains("sent"));
+        var notices=shadowOf(app.getSystemService(NotificationManager.class));
+        assertEquals(0,notices.size());
+        Store.event(app,"s",VisitRule.DWELL,start+20*VisitRule.MINUTE);
+        assertEquals(0,notices.size());
+        Store.event(app,"s",VisitRule.EXIT,start+55*VisitRule.MINUTE);
+        assertEquals(1,notices.size());
+        assertEquals(LocalDate.now().toString(),prefs.getString("recapSent",""));
+        app.getSystemService(NotificationManager.class).cancelAll();
+        Companion.finished(app,cfg,LocalDate.now(),56);
+        assertEquals(0,notices.size());
+    }
+    @Test public void summaryOnlyNeedsNoTrainingAlarmAndQuietHoursSuppressUpdates() throws Exception {
+        JSONObject r=new JSONObject().put("on",true).put("prompt",false).put("summary",true);
+        JSONObject cfg=new JSONObject().put("reminders",r);
+        Companion.update(app,cfg);
+        assertFalse(prefs.contains("due"));
+        r.put("quiet",true).put("quietFrom",LocalTime.now().minusHours(1).toString())
+            .put("quietTo",LocalTime.now().plusHours(1).toString());
+        Companion.finished(app,cfg,LocalDate.now(),61);
+        assertFalse(prefs.contains("recapSent"));
+        r.put("quiet",false);
+        Companion.finished(app,cfg,LocalDate.now(),61);
+        assertTrue(prefs.contains("recapSent"));
+    }
+    @Test public void changedRoutineGetsOneUpdateWithoutSummary() throws Exception {
+        JSONObject cfg=new JSONObject().put("reminders",new JSONObject().put("on",true).put("changes",true));
+        LocalDate today=LocalDate.now();
+        JSONArray rows=new JSONArray();
+        for(int i=0;i<7;i++) rows.put(new JSONObject().put("day",today.minusWeeks(i).toString())
+            .put("time",i<3?"07:00":"18:00").put("mins",50));
+        prefs.edit().putString("visits",rows.toString()).apply();
+        Companion.finished(app,cfg,today,50);
+        assertEquals(today.toString(),prefs.getString("recapSent",""));
+        assertEquals(today.toEpochDay(),prefs.getLong("change"+today.getDayOfWeek(),0));
+    }
     @Test public void staleOrPausedEventsCannotLogAttendance() throws Exception {
         JSONObject cfg=new JSONObject().put("name","Gym").put("minutes",20).put("enabled",true);
         prefs.edit().putString("version","a").putString("config",cfg.toString()).apply();

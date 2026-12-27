@@ -18,6 +18,7 @@ import androidx.core.content.FileProvider;
 public final class MainActivity extends Activity {
     private WebView web;
     private Accounts accounts;
+    private UpdateUi updates;
     private SharedPreferences observed;
     private boolean resumed;
     private static final String ORIGIN="https://appassets.androidplatform.net/";
@@ -39,7 +40,8 @@ public final class MainActivity extends Activity {
             return;
         }
         if("visits".equals(k) || "tracking".equals(k) || "confirmed".equals(k) || "config".equals(k)
-                || "widgetCounts".equals(k) || "due".equals(k) || "lastEvent".equals(k)) refresh();
+                || "widgetCounts".equals(k) || "due".equals(k) || "lastEvent".equals(k)
+                || "boundary".equals(k) || "trackUntil".equals(k) || "outside".equals(k)) refresh();
     };
     private final Runnable update=()->web.evaluateJavascript("window.refreshTempo?.()",null);
     private void refresh() {
@@ -50,6 +52,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         accounts=new Accounts(this);
+        updates=new UpdateUi(this);
         SharedPreferences session=AccountData.session(this);
         if(!session.contains("uid") && (Store.prefs(this).contains("visits") || Store.prefs(this).contains("config")))
             session.edit().putBoolean("guest",true).apply();
@@ -88,7 +91,7 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        settings.setUserAgentString(settings.getUserAgentString()+" TempoGym/1.0 (app.tempo.gym)");
+        settings.setUserAgentString(settings.getUserAgentString()+" TempoGym/1.1 (app.tempo.gym)");
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req) {
                 if("www.openstreetmap.org".equals(req.getUrl().getHost()) && req.hasGesture())
@@ -143,6 +146,10 @@ public final class MainActivity extends Activity {
     // Legacy fallback only. Android 13+ uses the callback registered in onCreate.
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){back();}
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
     @Override protected void onResume() {
         super.onResume();
         web.onResume();
@@ -156,8 +163,10 @@ public final class MainActivity extends Activity {
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         FenceReceiver.resume(this);
         refresh();
+        updates.resume();
     }
     @Override protected void onPause() {
+        updates.pause();
         resumed=false;
         Cloud.stop();
         unregisterReceiver(locationMode);
@@ -186,6 +195,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        updates.destroy();
         if(fileChooser!=null) {fileChooser.onReceiveValue(null); fileChooser=null;}
         web.removeCallbacks(cloudLabel);
         web.removeCallbacks(update);
@@ -295,6 +305,7 @@ public final class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public boolean testReminder(){return Companion.test(MainActivity.this);}
+        @JavascriptInterface public void updates(){runOnUiThread(updates::settings);}
         @JavascriptInterface public boolean refreshWidgets(){return Companion.refreshWidgets(MainActivity.this);}
         @JavascriptInterface public void pin(String widget){
             runOnUiThread(()->{

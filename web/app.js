@@ -285,8 +285,12 @@ function progress() {
     ${extras.achievements()}${extras.planCard()}</div>`
 }
 
-const statusLabels={setup:'Set up gym',active:'Tracking on',precise:'Allow precise location',background:'Allow background access',paused:'Tracking paused',gps:'Turn on location',pending:'Connecting…',error:'Retry tracking'}
+const statusLabels={setup:'Set up gym',active:'Tracking on',scheduled:'Between windows',precise:'Allow precise location',background:'Allow background access',paused:'Tracking paused',gps:'Turn on location',pending:'Connecting…',error:'Retry tracking'}
+const boundaryLabel=()=>state.routine?.boundary?new Date(state.routine.boundary).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):''
 function setupCard(){
+  if(state.status==='scheduled') return `<section class="card setup"><h2>Between tracking windows</h2>
+    <p>${boundaryLabel()?'Next window opens '+boundaryLabel()+'.':'No upcoming window yet. Log visits to teach Tempo your routine.'}</p>
+    ${btn('tracknow','Track now · 3 hours','primary')} ${btn('routine','View routine','link')}</section>`
   const next=statusLabels[state.status]||'Set up gym'
   return `<section class="card setup"><h2>${state.status==='setup'?'Track visits automatically':next}</h2>
     <p>${state.status==='setup'?'Pin your gym once. Tempo logs each visit after you stay for '+cfg.minutes+' minutes.':'Automatic visits are off until tracking is active. You can still log visits by hand.'}</p>
@@ -301,6 +305,7 @@ function settings() {
     ${btn('gym',`<span class="rowIcon">${icon('pin',19)}</span><span class="grow">${esc(cfg.name)}<small>${ready?cfg.radius+' m radius · '+cfg.minutes+' minute minimum':'Choose a gym location'}</small></span>`+icon('next',18),'visit')}
     ${native?ready?`<button type="button" class="visit detection" role="switch" aria-label="Automatic detection for ${esc(cfg.name)}" aria-checked="${!!cfg.enabled}" data-do="${cfg.enabled?'pause':'resume'}">${detection}<span class="trackSwitch"></span></button>`:btn('tracking',detection+icon('next',18),'visit'):''}
     ${native&&ready?btn('health',`<span class="rowIcon">${icon('locate',19)}</span><span class="grow">Tracking status<small>${state.active?'Visit in progress':'Last signal and troubleshooting'}</small></span>`+icon('next',18),'visit'):''}
+    ${native&&ready?btn('routine',`<span class="rowIcon">${icon('clock',19)}</span><span class="grow">Smart tracking<small>${!cfg.enabled?'Manual':cfg.adaptiveTracking?'Adaptive':'All day'}${state.status==='scheduled'&&boundaryLabel()?' · Next '+boundaryLabel():''}</small></span>`+icon('next',18),'visit'):''}
     <h2 class="groupTitle">Training</h2>
     ${btn('goal',`<span class="rowIcon">${icon('target',19)}</span><span class="grow">Weekly goal<small>${plural(cfg.goal,'day')} a week</small></span>`+icon('next',18),'visit')}
     ${extras.settingsRows()}
@@ -393,6 +398,54 @@ function goals(){
   modal('Weekly goal',`<p>Choose how many days you want to show up each week. Your streak is calculated against this goal, including past weeks.</p>
     <div class="goals">${sequence(7,i=>btn('setgoal:'+(i+1),i+1,i+1===cfg.goal?'chosen':'')).join('')}</div>`)
 }
+function routine(){
+  const r=state.routine||{}, list=r.days||[], d=list[0]
+  const time=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+  const span=day=>time(day.from)+' – '+time(day.to)+(key(new Date(day.to))!==key(new Date(day.from))?' (+1)':'')
+  const mode=!cfg.enabled?'manual':cfg.adaptiveTracking?'adaptive':'always'
+  const override=r.until>Date.now()
+  modal('Smart tracking',`<form id="routine">
+    <section class="deviceStatus"><span class="eyebrow">Today · ${esc(cfg.name)}</span>
+      <strong>${d?.rest?'Rest day':d?.arrival?'Usually '+time(date(d.date).setHours(...d.arrival.split(':').map(Number))):d?.count>=3?'Variable start times':'Learning your routine'}</strong>
+      <small>${d?.average?duration(d.average)+' average · ':''}${plural(d?.count||0,'recent visit')}${d?.arrival?' · '+(d.spread<=30?'Consistent':'Wider window'):''}</small>
+      ${override?`<small>Extra tracking until ${time(r.until)}</small>`:''}
+    </section>
+    <label>Tracking mode<select name="mode">${[['always','All day'],['adaptive','Adaptive'],['manual','Manual']].map(([v,s])=>`<option value="${v}" ${mode===v?'selected':''}>${s}</option>`).join('')}</select></label>
+    <small id="modeHelp"></small>
+    <div id="adaptiveOptions">
+      <label class="option"><span>Track all day while learning</span><input type="checkbox" name="learn" role="switch" ${cfg.learnAllDay!==false?'checked':''}></label>
+      <small>Applies on training days with fewer than three recent visits or inconsistent times. Turn off to keep detection idle on those days.</small>
+    </div>
+    <button class="primary wide">Save tracking</button>
+    ${mode==='adaptive'?btn(override?'stopnow':'tracknow',override?'End extra tracking':'Track now · 3 hours','soft wide'):''}
+    <div id="schedulePreview">
+      <span class="eyebrow">Next seven days</span>
+      <div class="signalList" id="windows"></div>
+      <small>Android can delay tracking. A visit can run past the window for up to six hours from arrival. After a recorded exit, use Track now for a second workout.</small>
+    </div>
+  </form>`)
+  const form=$('#routine'), f=form.elements
+  function describe(){
+    $('#modeHelp').textContent={
+      manual:'No background detection. Log visits by hand. Your pin stays saved.',
+      always:'Android monitors your gym area all day, including rest days. Tempo learns from recorded visits on this phone.',
+      adaptive:'Tempo monitors your gym around your usual start on each training day. Visits outside these windows can be missed.'
+    }[f.mode.value]
+    $('#adaptiveOptions').hidden=f.mode.value!=='adaptive'
+    $('#schedulePreview').hidden=f.mode.value!=='adaptive'
+    $('#windows').innerHTML=list.map((day,i)=>`<div>${i?fmt(day.date,{weekday:'short'}):'Today'}<small>${day.complete?'Completed':day.rest?'Rest · Off':day.arrival?span(day):(day.count>=3?'Variable':'Learning')+(f.learn.checked?' · All day':' · Off')}</small></div>`).join('')
+  }
+  form.onchange=describe
+  describe()
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const enabled=f.mode.value!=='manual'
+    save({...cfg,enabled,adaptiveTracking:f.mode.value==='adaptive',learnAllDay:f.learn.checked})
+    close()
+    if(enabled && ['precise','background','gps','error'].includes(state.status)) tracking()
+    else toast('Tracking preferences saved')
+  }
+}
 function trackingDetails(){
   const when=ms=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
   const signal={1:'Entered gym area',2:'Left gym area',4:'Minimum stay reached'}[state.transition]
@@ -401,6 +454,7 @@ function trackingDetails(){
   return `<section class="deviceStatus">${statusLabels[state.status]?`<span class="eyebrow">${statusLabels[state.status]}</span>`:''}
     <strong>${esc(cfg.name)}</strong><small>${cfg.radius} m radius · ${cfg.minutes} minute minimum</small></section>
     <div class="signalList">
+    ${cfg.enabled&&cfg.adaptiveTracking?`<div>Adaptive tracking<small>${boundaryLabel()?(state.status==='scheduled'?'Next start · ':'Review at ')+boundaryLabel():'No upcoming window'}</small></div>`:''}
     <div>Last registration<small>${state.registeredAt?when(state.registeredAt):'No registration yet'}</small></div>
     <div>${signal||'Last gym signal'}<small>${state.lastEvent?when(state.lastEvent):'No signal yet'}</small></div>
     ${state.active?'<div>Visit recorded<small>Waiting for exit</small></div>':''}
@@ -412,6 +466,7 @@ function trackingDetails(){
     ${btn('gym','Check gym pin','link wide')}`
 }
 function tracking(){
+  if(state.status==='scheduled') return routine()
   if(native && state.status==='paused') return handle('resume')
   if(!native || ['setup','active'].includes(state.status)) return gymForm()
   const instructions={
@@ -468,7 +523,7 @@ async function gymForm() {
     const enabled=!!native && !!d.enabled
     save({...cfg,name:d.name.trim(),city:d.city.trim(),country:d.country.trim(),lat:+d.lat,lng:+d.lng,radius:+d.radius,minutes:+d.minutes,enabled})
     close()
-    if(enabled && !['active','pending'].includes(state.status)) tracking()
+    if(enabled && !['active','pending','scheduled'].includes(state.status)) tracking()
     else toast('Gym saved')
   }
   if(!window.L) {
@@ -633,6 +688,14 @@ function handle(command,trigger) {
     case 'goal':goals();break
     case 'setgoal':save({...cfg,goal:+value});close();toast('Weekly goal updated');break
     case 'gym':gymForm();break
+    case 'routine':routine();break
+    case 'tracknow':
+    case 'stopnow':
+      close()
+      save({...cfg,[action==='tracknow'?'trackNow':'stopNow']:true})
+      if(['precise','background','gps','error'].includes(state.status)) tracking()
+      else toast(action==='tracknow'?'Extra tracking requested':'Back to your routine')
+      break
     case 'health':modal('Tracking status','<div id="trackingStatus">'+trackingDetails()+'</div>');break
     case 'tracking':tracking();break
     case 'resume':

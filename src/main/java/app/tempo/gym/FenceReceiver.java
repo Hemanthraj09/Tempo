@@ -34,6 +34,7 @@ public final class FenceReceiver extends BroadcastReceiver {
         if(!cfg.optBoolean("enabled")) return "paused";
         if(!precise(c)) return "precise";
         if(!always(c)) return "background";
+        if(Adaptive.enabled(cfg) && Store.prefs(c).getBoolean("outside",false)) return "scheduled";
         LocationManager lm=c.getSystemService(LocationManager.class);
         if(!LocationManagerCompat.isLocationEnabled(lm)) return "gps";
         return Store.prefs(c).getString("tracking","pending");
@@ -57,7 +58,11 @@ public final class FenceReceiver extends BroadcastReceiver {
     static void resume(Context c) {
         JSONObject cfg=Store.config(c);
         if(!cfg.optBoolean("enabled")) return;
+        SharedPreferences p=Store.prefs(c);
+        if(Adaptive.enabled(cfg) && p.getLong("boundary",0)<=System.currentTimeMillis()
+                && Adaptive.plan(c)) {sync(c,()->{});return;}
         String s=status(c,cfg);
+        if(s.equals("scheduled")) return;
         if(s.equals("error") && Store.prefs(c).getLong("retryAt",0)>System.currentTimeMillis()) return;
         if(s.equals("pending") || s.equals("error") ||
                 (s.equals("active") && fenceIntent(c,PendingIntent.FLAG_NO_CREATE)==null)) sync(c,()->{});
@@ -83,8 +88,9 @@ public final class FenceReceiver extends BroadcastReceiver {
     private static void register(Context c) {
         int token=++attemptId;
         SharedPreferences p=Store.prefs(c);
-        String version=p.getString("version","");
         JSONObject cfg=Store.config(c);
+        Adaptive.plan(c);
+        String version=p.getString("version","");
         c.getSystemService(AlarmManager.class).cancel(retryIntent(c));
         p.edit().putString("tracking","pending").remove("retryAt").apply();
         String initial=status(c,cfg);
@@ -113,7 +119,13 @@ public final class FenceReceiver extends BroadcastReceiver {
             PendingIntent intent=fenceIntent(c,PendingIntent.FLAG_UPDATE_CURRENT);
             if(!"pending".equals(initial)) {
                 if("gps".equals(initial)) failed(c,version,GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE);
-                client.removeGeofences(intent).addOnCompleteListener(task->done.run());
+                client.removeGeofences(intent).addOnCompleteListener(task->{
+                    if(token==attemptId && "scheduled".equals(initial)) {
+                        if(task.isSuccessful()) p.edit().putString("tracking","scheduled").apply();
+                        else failed(c,version,-1);
+                    }
+                    done.run();
+                });
                 return;
             }
             Geofence fence=new Geofence.Builder().setRequestId(version)
@@ -148,6 +160,15 @@ public final class FenceReceiver extends BroadcastReceiver {
         }
     }
     @Override public void onReceive(Context c,Intent intent) {
+        if(Adaptive.WINDOW.equals(intent.getAction()) || Intent.ACTION_TIME_CHANGED.equals(intent.getAction())
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) {
+            JSONObject cfg=Store.config(c);
+            if(Adaptive.enabled(cfg) && Adaptive.plan(c)) {
+                PendingResult result=goAsync();
+                sync(c,result::finish);
+            }
+            return;
+        }
         if(RETRY.equals(intent.getAction()) || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) ||
            Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
             if(!Store.config(c).optBoolean("enabled")) return;
@@ -175,6 +196,11 @@ public final class FenceReceiver extends BroadcastReceiver {
         for(Geofence f:e.getTriggeringGeofences()) {
             try {Store.event(c,f.getRequestId(),e.getGeofenceTransition(),eventTime);}
             catch(JSONException failure) {failed(c,f.getRequestId(),-1);}
+        }
+        // A qualifying EXIT can start asynchronous fence removal.
+        if(busy) {
+            PendingResult result=goAsync();
+            waiting.add(result::finish);
         }
     }
 }

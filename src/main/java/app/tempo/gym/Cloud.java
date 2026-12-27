@@ -141,7 +141,10 @@ final class Cloud {
                         }
                         edit.putString("base",task.getResult()).putLong("synced",System.currentTimeMillis())
                             .putBoolean("cloudDirty",localEdit).putString("cloud",localEdit?"Syncing…":"Synced").apply();
-                        if(visitsChanged || configChanged) Companion.update(c,cfg);
+                        if(visitsChanged || configChanged) {
+                            Companion.update(c,cfg);
+                            Adaptive.refresh(c);
+                        }
                     }
                 } catch(JSONException invalid){status(c,"Sync paused · check backup");}
                 if(again){again=false;request(c);}
