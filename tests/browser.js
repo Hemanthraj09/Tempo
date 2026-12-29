@@ -28,6 +28,7 @@ try {
   await shot('desktop')
   await page.setViewportSize({width:390,height:844})
   await shot('home')
+  assert.match(await page.innerText('.primarycol .pair'),/Avg Gym time\s+1h 15m/)
   const tab=key=>page.locator('nav [data-do="'+key+'"]').click()
   const remember=()=>page.evaluate(()=>{
     window.scrollTo(0,280)
@@ -37,6 +38,8 @@ try {
   assert(homeY>0)
   await page.evaluate(()=>{window.savedHome=document.querySelector('main .frame')})
   await tab('calendar')
+  assert.equal(await page.locator('.agenda').count(),1)
+  assert.match(await page.innerText('.columns .pair'),/Total Gym time\s+11h 57m/)
   await click('cal:-1')
   const calY=await remember()
   await tab('progress')
@@ -93,9 +96,7 @@ try {
   await shot('passport')
   await click('stamp:0')
   await click('close')
-  await click('returns')
-  assert.match(await page.locator('#sheet').innerText(),/Back after/)
-  await click('close')
+  assert.equal(await page.locator('[data-do="returns"],.agenda').count(),0)
   await click('milestones')
   await shot('awards')
   await click('close')
@@ -258,6 +259,14 @@ try {
   assert.equal(await page.evaluate(()=>window.cancelCount),1)
   await click('tracking')
   await click('locate')
+  // A stale snapshot must keep the draft open and allow a retry.
+  await page.evaluate(()=>{
+    const save=TempoNative.save
+    TempoNative.save=()=>{TempoNative.save=save}
+  })
+  await page.click('#gym .primary')
+  assert.match(await page.innerText('#sheet .warning'),/confirm the saved gym/)
+  assert.equal(await page.inputValue('#gym [name=lat]'),'19.100000')
   await page.click('#gym .primary')
   await click('permission:precise')
   await page.click('.setup button')
@@ -405,6 +414,13 @@ try {
   await click('account:open')
   await click('account:remove')
   assert.equal(await page.locator('#deleteAccount').evaluate(f=>f.checkValidity()),false)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto(url+'/index.html#launch')
+  await page.waitForSelector('#boot.play')
+  assert.equal(new URL(page.url()).hash,'')
+  await page.waitForSelector('#boot',{state:'detached'})
+  await page.reload()
+  assert.equal(await page.locator('#boot.play').count(),0)
   assert.deepEqual(errors,[])
   console.log('Passed desktop and mobile UI checks')
 } finally {

@@ -6,8 +6,7 @@ import {icon} from './icons.js'
 export function features(ctx){
   const {cfg,today,byDay,plan,journeyData,native,state,sandbox,btn,esc,modal,save,toast,close,short,plural,visitList,days,backupModal}=ctx
   const plans=cfg.plans||[], current=plans[plans.length-1]
-  const {minutes,milestones,next,returns,away,stamps}=journeyData
-  const latest=returns[returns.length-1]
+  const {minutes,milestones,next,stamps}=journeyData
   const hasPlan=!!current?.slots.some(Boolean)
   const workout=plan.get(today)
   const check=(key,label,on)=>`<label class="option"><span>${label}</span><input type="checkbox" role="switch" name="${key}" ${on?'checked':''}></label>`
@@ -21,8 +20,7 @@ export function features(ctx){
     const title=hasPlan?esc(workout||'Rest day'):'Set your weekly plan'
     const subtitle=hasPlan?`${info} · ${current.carry?'Carry forward':'Fixed split'}`:'Push, pull, legs or your own split'
     const pill=hasPlan&&done?'<span class="pill ok">Done</span>':''
-    return btn('plan',`<span class="badge">${icon(done?'check':'gym',22)}</span><span class="grow"><strong>${title}</strong><small>${subtitle}</small></span>${pill}${icon('next',17)}`,'card planstrip')+
-      (latest?.day===today?btn('returns',`${icon('fire')} Welcome back after ${latest.gap} days! ${icon('next',15)}`,'celebrate'):'')
+    return btn('plan',`<span class="badge">${icon(done?'check':'gym',22)}</span><span class="grow"><strong>${title}</strong><small>${subtitle}</small></span>${pill}${icon('next',17)}`,'card planstrip')
   }
   function planCard(){
     const heading=hasPlan?'Weekly plan':'Plan your week'
@@ -64,7 +62,6 @@ export function features(ctx){
     return `<section class="card achievements"><div class="between"><h2>Lifetime</h2>${tag(duration(minutes))}</div>
       <div class="milestoneWrap">${row('milestones','trophy','Time milestones',progress+'% · '+duration(next*60-minutes)+' to '+next+'h')}
       <div class="meter"><i style="width:${progress}%"></i></div></div>
-      ${row('returns','fire','Comeback tracker',away>=7?plural(away,'day')+' away':latest?'Returned '+dateLabel(latest.day)+' after '+latest.gap+' days':'Track returns after a week away')}
       ${row('passport','pin','Gym passport',plural(stamps.length,'stamp')+' collected')}</section>`
   }
   function gallery(){
@@ -219,11 +216,6 @@ export function features(ctx){
       case 'milestones':
         modal('Time milestones',`<p>${duration(minutes)} total · ${duration(next*60-minutes)} until ${next} hours</p>
         <div class="awards">${[...milestones,{hours:next}].map(m=>`<div class="${m.day?'earned':''}">${icon('trophy',27)}<strong>${m.hours}h</strong><small>${m.day?dateLabel(m.day):'Next milestone'}</small></div>`).join('')}</div>`);break
-      case 'returns':
-        modal('Comeback tracker',`<p>Each first visit after seven or more full days away counts as a comeback.</p>
-        <h2>${plural(returns.length,'comeback')}</h2>
-        ${away>=7?'<p>'+away+' days away. Your next visit starts a comeback.</p>':''}
-        ${[...returns].reverse().map(r=>row('day:'+r.day,'fire',dateLabel(r.day),'Back after '+r.gap+' days')).join('')}${btn('add','Log a visit','soft wide')}`);break
     }
   }
   return {daily,planCard,achievements,settingsRows,handleFeature,syncPanels}

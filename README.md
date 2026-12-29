@@ -5,14 +5,18 @@ A single-gym attendance tracker for Android. The native Java layer registers a G
 ## Try it
 
 - Run `node tools/standalone.js` and open `dist/Tempo.html` in Chrome for a standalone preview. Choose **Explore demo history** on the first screen to try sample visits. Use **Demo → Use personal history** to switch back. Browser storage is separate from the app.
-- Download [Tempo v1.1 for Android](https://github.com/Hemanthraj09/Tempo/releases/download/v1.1/Tempo-v1.1.apk). Use Android 8 or newer with Google Play services and an updated System WebView. Back up your history first and install over the existing app. Keep the existing app installed.
+- Download [Tempo v1.2 for Android](https://github.com/Hemanthraj09/Tempo/releases/download/v1.2/Tempo-v1.2.apk). Use Android 8 or newer with Google Play services and an updated System WebView. Back up your history first and install over the existing app. Keep the existing app installed.
 - First choose your training days. All other days are rest days. Choose a split or type your own labels, then set **Carry missed workouts forward**. The number of training days becomes your initial weekly goal. Setup is local and does not require an account.
 - Tap **Set up gym**. Use your current location at the gym or tap the map. Check the pin, gym name, radius and minimum stay. Keep automatic detection checked and save.
 - Allow precise location, then follow the background prompt. On newer Android versions open **Permissions → Location → Allow all the time**. Return to Tempo and check for **Tracking on**. You can pause in Settings.
 - To correct a visit, open the calendar, tap the day and select the visit. Use **+** to enter a missed visit. Change your weekly goal under Settings.
 - In Progress, select Week, Month or Year and browse with the arrows. Replay shows highlights for the selected period. The browser saves a JPEG, and Android opens the share sheet.
 
-## Tempo 1.1 · Android beta
+## Tempo 1.2 · Android beta
+
+Tempo now checks the gym settings after saving. If it cannot confirm the save, it keeps the form open so you can retry. Home shows average visit duration for this week. Calendar shows total time for the selected month and the full weekly plan. Progress no longer repeats the plan or shows the Comeback tracker. A short logo animation plays on a fresh launch and respects reduced motion.
+
+## Smart tracking and reminders
 
 After pinning a gym, open **Settings → Your gym → Smart tracking**. All day remains the default for existing users. Manual stops detection and preserves the gym. Adaptive shows the next seven days and monitors one gym around each predicted arrival. A consistent 6 PM start with an hour at the gym gives a 5–9 PM window. Timing varies with the routine and Android alarm delivery.
 
@@ -23,7 +27,7 @@ After pinning a gym, open **Settings → Your gym → Smart tracking**. All day 
 
 ## Getting future updates
 
-If you have v1.0 or earlier, install the v1.1 APK manually once and open it. The earlier local v1.1 build without **Settings → Check for updates** also needs this installation.
+If **Settings → Check for updates** is missing, install the v1.2 APK manually over your existing installation and open it once.
 
 Tempo checks the public GitHub release feed about once a day when online. Android may delay background work. Allow notifications for an alert or look for the in-app prompt. Use **Settings → Check for updates → Check now** to check immediately. The same panel offers Wi-Fi-only downloads and a shortcut to Android alert settings.
 
@@ -64,9 +68,10 @@ See [the project handoff](handoff_tempo.md) for setup and data recovery. Android
 
 ## Tracking and reminders
 
-- **Weekly plan** appears under Settings and on the dashboard. The plan starts today. With carry disabled, a missed Monday Push leaves Tuesday Pull unchanged. With carry enabled, Tuesday becomes Push, the next gym day becomes Pull, and the sequence continues across weeks. An extra visit on a rest day counts toward attendance but leaves the split unchanged. The workout name comes from the plan. Tempo cannot tell which exercises were performed.
+- **Weekly plan** appears in full on Calendar. Edit it there, from today’s workout on Home or from Settings → Weekly plan. The plan starts today. With carry disabled, a missed Monday Push leaves Tuesday Pull unchanged. With carry enabled, Tuesday becomes Push, the next gym day becomes Pull, and the sequence continues across weeks. An extra visit on a rest day counts toward attendance but leaves the split unchanged. The workout name comes from the plan. Tempo cannot tell which exercises were performed.
 - **Corrections** update the rotation for the affected plan. Editing a plan creates a revision effective today. The goal can be adjusted separately. Tap a visit to edit it or open the three-dot menu to log another visit at that gym.
-- **Lifetime** in Progress includes comebacks after at least seven full days away and milestones at 10, 25, 50, 100, 250, 500 and 1,000 hours, then every 500 hours.
+- **Avg Gym time** on Home is the average duration per visit this week. **Total Gym time** on Calendar adds all visits in the displayed month.
+- **Lifetime** in Progress includes Gym passport and milestones at 10, 25, 50, 100, 250, 500 and 1,000 hours, then every 500 hours.
 - **Gym passport** groups visits by gym name, city and country. Enter consistent names to keep a single stamp. Only one geofence is active at a time. Log travel visits manually or change the pinned gym.
 - **Smart reminders** are off by default. Android can send one reminder per eligible day and one optional update after a confirmed exit. Without a reliable prediction, reminders use the chosen fallback time. Scheduling is inexact. Rest days, attended days and weeks with a completed goal are skipped for training reminders.
 - **Home screen widgets** are available on Android through the launcher or Settings on compatible devices. This week shows goal progress. Today shows the scheduled workout and lifetime hours. Visit and configuration changes trigger updates.

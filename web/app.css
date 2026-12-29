@@ -254,6 +254,10 @@ form .primary{margin-top:4px}
  .replay .rings{top:-10%}
  .visit{gap:7px}
 }
+@media(max-width:345px){
+ .card.metric{padding-inline:12px}
+ .metric div{font-size:12px;gap:4px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 
@@ -299,7 +303,6 @@ form .primary{margin-top:4px}
 .planstrip strong{display:block;letter-spacing:-.03em;font-size:19px;overflow-wrap:anywhere}
 .planstrip .badge{background:#e6f5a6}
 .assignment{color:#ad3619;overflow-wrap:anywhere}
-.celebrate{background:#e6f5a6;border-radius:18px;padding:14px}
 .agenda>small{overflow-wrap:anywhere;margin:7px 0 14px}
 .lineup>div{display:grid;grid-template-columns:64px 1fr auto;min-height:42px;align-items:center;gap:12px;border-top:1px solid var(--line);font-size:14px}
 .lineup b{overflow-wrap:anywhere}
@@ -421,12 +424,27 @@ form .primary{margin-top:4px}
 #context button:hover,.more:hover{background:var(--paper)}
 .mapslot{position:relative}
 #tiles{position:absolute;inset:0;z-index:1100;border-radius:14px;pointer-events:none}
-#boot{position:fixed;z-index:99;inset:0;pointer-events:none;background:var(--paper)}
+#boot{position:fixed;z-index:99;inset:0;display:grid;place-items:center;background:var(--paper);touch-action:none}
+#boot>*{grid-area:1/1}
+#boot svg{overflow:visible;visibility:hidden}
+#boot svg:target,#boot.play svg{visibility:visible}
+#boot path{transform-origin:50% 94%}
+#boot span{visibility:hidden;font-size:52px;font-weight:950;letter-spacing:-.07em;line-height:1.25;transform:translateX(32px) skew(-7deg)}
+#boot.play{animation:launchFade 160ms 800ms ease-out forwards}
+#boot.play path{animation:launchBeat 300ms cubic-bezier(.35,0,.25,1)}
+#boot.play path:nth-child(2){animation-delay:65ms}
+#boot.play path:nth-child(3){animation-delay:130ms}
+#boot.play svg{animation:launchSlide 340ms 230ms cubic-bezier(.22,.78,.2,1) both}
+#boot.play span{visibility:visible;animation:launchName 280ms 440ms cubic-bezier(.22,.75,.24,1) both}
+@keyframes launchBeat{
+  30%{transform:scaleY(.58)}
+  70%{transform:scaleY(1.1)}
+}
+@keyframes launchSlide{to{transform:translateX(-78px) scale(.69)}}
+@keyframes launchName{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -5% 0 0)}}
+@keyframes launchFade{to{opacity:0}}
 .shimmer{background:linear-gradient(105deg,#e8e9e4 30%,#f6f7f2 48%,#e8e9e4 66%);background-size:240% 100%;animation:sweep 1.3s linear infinite}
 @keyframes sweep{from{background-position:110% 0}to{background-position:-100% 0}}
-#boot .shimmer{margin-top:25px;border-radius:22px;height:100px}
-#boot .shimmer:first-child{width:120px;height:32px}
-#boot .shimmer:nth-child(2){margin-top:75px;aspect-ratio:2.2;height:auto}
 .poster,.introArt,.replay,.stamp{transition:transform .22s cubic-bezier(.22,.75,.3,1)}
 @media(prefers-reduced-motion:reduce){.poster,.introArt,.replay,.stamp{transform:none!important}}
 

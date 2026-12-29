@@ -30,7 +30,7 @@ public final class FenceReceiver extends BroadcastReceiver {
             c.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)==PackageManager.PERMISSION_GRANTED;
     }
     static String status(Context c, JSONObject cfg) {
-        if(!cfg.has("lat")) return "setup";
+        if(!Store.hasGymPin(cfg)) return "setup";
         if(!cfg.optBoolean("enabled")) return "paused";
         if(!precise(c)) return "precise";
         if(!always(c)) return "background";

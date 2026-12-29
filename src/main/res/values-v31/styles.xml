@@ -1,0 +1,6 @@
+<resources>
+    <style name="AppTheme" parent="TempoBase">
+        <item name="android:windowSplashScreenBackground">#F7F7F2</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
+    </style>
+</resources>

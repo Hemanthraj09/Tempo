@@ -66,6 +66,13 @@ public final class MainActivity extends Activity {
         // share the same safe viewport. WebView padding doesn't constrain it.
         FrameLayout viewport=new FrameLayout(this);
         viewport.addView(web);
+        boolean launch=state==null && android.animation.ValueAnimator.areAnimatorsEnabled();
+        web.setBackgroundColor(0xfff7f7f2);
+        if(launch) {
+            // Match the starting window while the bundled page paints its first frame.
+            viewport.setForegroundGravity(Gravity.CENTER);
+            viewport.setForeground(getDrawable(R.drawable.launch_mark));
+        }
         setContentView(viewport);
         if(Build.VERSION.SDK_INT>=30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -91,8 +98,11 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
-        settings.setUserAgentString(settings.getUserAgentString()+" TempoGym/1.1 (app.tempo.gym)");
+        settings.setUserAgentString(settings.getUserAgentString()+" TempoGym/1.2 (app.tempo.gym)");
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageCommitVisible(WebView view,String url) {
+                viewport.setForeground(null);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req) {
                 if("www.openstreetmap.org".equals(req.getUrl().getHost()) && req.hasGesture())
                     try {startActivity(new Intent(Intent.ACTION_VIEW,req.getUrl()));} catch(ActivityNotFoundException ignored){}
@@ -137,7 +147,7 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(),"TempoNative");
-        web.loadUrl(ORIGIN+"index.html");
+        web.loadUrl(ORIGIN+"index.html"+(launch?"#launch":""));
         if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
     }
     void back() {

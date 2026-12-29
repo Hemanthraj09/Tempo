@@ -18,6 +18,10 @@ final class Store {
         try {return new JSONObject(prefs(c).getString("config","{}"));}
         catch(JSONException ignored){return new JSONObject();}
     }
+    static boolean hasGymPin(JSONObject cfg) {
+        return Math.abs(cfg.optDouble("lat",Double.NaN))<=90 &&
+            Math.abs(cfg.optDouble("lng",Double.NaN))<=180;
+    }
     private static JSONArray visits(Context c) throws JSONException {
         return new JSONArray(prefs(c).getString("visits","[]"));
     }
@@ -25,7 +29,7 @@ final class Store {
         SharedPreferences p=prefs(c);
         JSONObject cfg=config(c);
         return new JSONObject().put("config",cfg).put("visits",visits(c))
-            .put("routine",cfg.has("lat")?Adaptive.preview(Companion.read(c,cfg),p,ZonedDateTime.now()):null)
+            .put("routine",hasGymPin(cfg)?Adaptive.preview(Companion.read(c,cfg),p,ZonedDateTime.now()):null)
             .put("status",FenceReceiver.status(c,cfg))
             .put("registeredAt",p.getLong("registeredAt",0))
             .put("lastEvent",p.getLong("lastEvent",0))
@@ -45,6 +49,12 @@ final class Store {
     }
     static synchronized void save(Context c,JSONObject cfg) throws JSONException {
         JSONObject old=config(c);
+        // A settings form opened before pinning can still submit its old config.
+        // Only restore/reset replaces a saved gym with an unpinned profile.
+        if(hasGymPin(old) && !hasGymPin(cfg)) {
+            for(String key:new String[]{"name","city","country","lat","lng","radius","minutes",
+                    "enabled","adaptiveTracking","learnAllDay"}) cfg.put(key,old.opt(key));
+        }
         boolean trackNow=Boolean.TRUE.equals(cfg.remove("trackNow"));
         boolean stopNow=Boolean.TRUE.equals(cfg.remove("stopNow"));
         boolean changed=false;

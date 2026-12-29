@@ -79,6 +79,22 @@ public class AndroidFlowTest {
         Store.manual(app,"test",null);
         assertTrue(Cloud.pending(prefs));
     }
+    @Test public void staleSettingsPreservePinnedGymButRestoreCanClearIt() throws Exception {
+        JSONObject pin=new JSONObject().put("lat",0).put("lng",10.25).put("name","Demo")
+            .put("enabled",false).put("adaptiveTracking",true).put("minutes",20).put("radius",150);
+        Store.save(app,pin);
+        Store.save(app,new JSONObject().put("goal",5).put("enabled",true));
+        JSONObject result=new JSONObject(Store.snapshot(app));
+        JSONObject saved=result.getJSONObject("config");
+        assertEquals("paused",result.getString("status"));
+        assertEquals(5,saved.getInt("goal"));
+        for(String key:new String[]{"lat","lng","name","radius","minutes","enabled","adaptiveTracking"})
+            assertEquals(pin.get(key),saved.get(key));
+        assertFalse(Store.hasGymPin(new JSONObject().put("lat",0)));
+        assertFalse(Store.hasGymPin(new JSONObject().put("lat",91).put("lng",1)));
+        Store.restore(app,new JSONObject().put("visits",new JSONArray()).put("config",new JSONObject()));
+        assertEquals("setup",new JSONObject(Store.snapshot(app)).getString("status"));
+    }
     @Test public void warmResumeDoesNotRebuildAlarmsUnlessDueOrPermissionsChange() throws Exception {
         JSONObject cfg=new JSONObject().put("reminders",new JSONObject().put("on",true));
         assertTrue(Companion.resume(app,cfg));

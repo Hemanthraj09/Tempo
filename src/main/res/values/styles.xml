@@ -1,5 +1,6 @@
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="AppTheme" parent="TempoBase"/>
+    <style name="TempoBase" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F7F7F2</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:colorAccent">#FC5028</item>

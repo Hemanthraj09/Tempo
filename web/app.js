@@ -1,5 +1,5 @@
 import {pad,key,date,add,monday,shift,first,sequence,duration,defaultConfig,uid,parseBackup,index,streak,stats,demo} from './core.js'
-import {motion,handoff} from './motion.js'
+import {motion,handoff,launchLogo} from './motion.js'
 import {welcome} from './welcome.js'
 import {accountUI} from './accounts.js'
 import {features} from './features.js'
@@ -38,6 +38,10 @@ function recapData(k,period) {
 const storage=()=>sandbox?'tempo-preview':'tempo-personal'
 const btn=(action,label,cls='',title='')=>`<button type="button" class="${cls}" data-do="${esc(action)}" ${title?'aria-label="'+esc(title)+'"':''}>${label}</button>`
 const round=(a,i,title)=>btn(a,icon(i),'round',title)
+function hasGymPin(config){
+  return Number.isFinite(config.lat) && Math.abs(config.lat)<=90 &&
+    Number.isFinite(config.lng) && Math.abs(config.lng)<=180
+}
 function refresh() {
   const now=key(new Date())
   const raw=native?native.snapshot():localStorage.getItem(storage())
@@ -54,6 +58,15 @@ function refresh() {
   }
   state=raw?JSON.parse(raw):(sandbox?demo(today):{visits:[],config:{}})
   cfg={...defaultConfig,...state.config}
+  // Older local configs can contain numeric strings. Never turn a blank field into zero.
+  for(const key of ['lat','lng']){
+    if(typeof cfg[key]==='string' && cfg[key].trim()) cfg[key]=Number(cfg[key])
+  }
+  if(native){
+    if(!hasGymPin(cfg)) state.status='setup'
+    else if(!cfg.enabled) state.status='paused'
+    else if(!state.status || state.status==='setup') state.status='pending'
+  }
   accounts=state.account?accountUI({a:state.account,cfg,btn,logo,modal,save:profile=>save({...cfg,profile}),close,toast,esc,native,refresh,icon}):null
   visits=state.visits.sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time))
   ;({days:byDay,weeks:byWeek}=index(visits))
@@ -220,9 +233,9 @@ function compactSession(name){
 function home() {
   const week=monday(today), count=byWeek.get(week)||0
   const run=streak(byWeek,today,cfg.goal)
-  const minutes=stats(visits,today,'week').mins
+  const average=stats(visits,today,'week').avg
   const tracking=state.status==='active'
-  const location=tracking||sandbox||Number.isFinite(cfg.lat)?esc(cfg.name):native?'Set up gym':'Manual tracking'
+  const location=sandbox||hasGymPin(cfg)?esc(cfg.name):native?'Set up gym':'Manual tracking'
   return `<div class="between title"><h1>This week</h1>
     ${btn(state.status==='paused'?'gym':'tracking',icon('pin',16)+`<span>${location}</span>`+icon('next',15),'location')}</div>
     <div class="dashboard">
@@ -241,7 +254,7 @@ function home() {
         }).join('')}</div>
       </section>
       ${extras.daily()}
-      <div class="pair">${metric('fire','Goal streak',plural(run,'week'),'','progress')}${metric('clock','Gym time',duration(minutes),'','progress')}</div>
+      <div class="pair">${metric('fire','Goal streak',plural(run,'week'),'','progress')}${metric('clock','Avg Gym time',duration(average),'','progress')}</div>
       ${native&&!tracking&&state.status!=='paused'?setupCard():''}
     </div>
     <div class="side">${monthGrid(homeMonth)}${replay()}</div>
@@ -252,7 +265,7 @@ function history() {
   const data=stats(visits,calendar,'month')
   return `<div class="between title"><h1>Calendar</h1>${btn('today','Today','soft')}</div>
     <div class="columns"><div>${monthGrid(calendar)}${extras.planCard()}
-    <div class="pair">${metric('gym','Visits',data.rows.length)}${metric('clock','Gym time',duration(data.mins))}</div></div>
+    <div class="pair">${metric('gym','Visits',data.rows.length)}${metric('clock','Total Gym time',duration(data.mins))}</div></div>
     <section class="card recent"><h2>${fmt(calendar,{month:'long'})} visits</h2>${visitList(data.rows)}</section></div>`
 }
 function progress() {
@@ -281,8 +294,7 @@ function progress() {
   <small class="attfoot">${report.possible?plural(report.extra,'extra day'):'No scheduled days'}</small></div>
   <div><small>Most missed</small><strong>${report.missed}</strong><small class="attfoot">Past scheduled days only</small></div></div>`:''}</section></div>
   <div><div class="pair quad">${metric('calendar','Gym days',data.days.size)}${metric('gym','Visits',data.rows.length)}${metric('clock','Total time',duration(data.mins))}${metric('bolt','Avg. visit',duration(data.avg))}</div>
-  ${replay(cursor.slice(0,4),unit,cursor)}</div>
-    ${extras.achievements()}${extras.planCard()}</div>`
+  ${replay(cursor.slice(0,4),unit,cursor)}${extras.achievements()}</div></div>`
 }
 
 const statusLabels={setup:'Set up gym',active:'Tracking on',scheduled:'Between windows',precise:'Allow precise location',background:'Allow background access',paused:'Tracking paused',gps:'Turn on location',pending:'Connecting…',error:'Retry tracking'}
@@ -297,7 +309,7 @@ function setupCard(){
     ${btn('tracking',next+icon('arrow',17),'primary')}</section>`
 }
 function settings() {
-  const ready=Number.isFinite(cfg.lat)&&Number.isFinite(cfg.lng)
+  const ready=hasGymPin(cfg)
   const detection=`<span class="rowIcon">${icon('bolt',19)}</span><span class="grow">Automatic detection<small>${statusLabels[state.status]}</small></span>`
   return `<div class="title"><h1>Settings</h1></div><div class="columns">
   <div class="card settings">
@@ -481,7 +493,7 @@ function tracking(){
     ${btn('permission:settings','Open app settings','link wide')}${btn('pause','Use manual tracking','link wide')}`)
 }
 async function gymForm() {
-  const ready=Number.isFinite(cfg.lat)
+  const ready=hasGymPin(cfg)
   modal('Gym location',`<form id="gym">
     <label>Gym name<input name="name" maxlength="55" required value="${esc(cfg.name)}"></label>
     ${placeFields(cfg)}
@@ -505,7 +517,8 @@ async function gymForm() {
     lng=((((lng+180)%360)+360)%360)-180
     f.lat.value=lat.toFixed(6)
     f.lng.value=lng.toFixed(6)
-    $('#hint').textContent='Pin set. Tap another spot to move it.'
+    $('#hint').textContent=ready && +f.lat.value===cfg.lat && +f.lng.value===cfg.lng?
+      'Saved pin. Tap the map to move it.':'Pin selected. Save to apply.'
     if(!map) return
     if(ring) {ring.remove();point.remove()}
     const pos=[lat,lng]
@@ -521,7 +534,15 @@ async function gymForm() {
     const d=Object.fromEntries(new FormData(form))
     if(!d.name.trim()||!d.lat||!d.lng) return toast('Enter a gym name and place a pin')
     const enabled=!!native && !!d.enabled
-    save({...cfg,name:d.name.trim(),city:d.city.trim(),country:d.country.trim(),lat:+d.lat,lng:+d.lng,radius:+d.radius,minutes:+d.minutes,enabled})
+    const gym={name:d.name.trim(),city:d.city.trim(),country:d.country.trim(),lat:+d.lat,lng:+d.lng,radius:+d.radius,minutes:+d.minutes,enabled}
+    // A submitted form is only a draft until the active profile returns the same pin.
+    try {
+      save({...cfg,...gym})
+      if(!hasGymPin(cfg) || Object.keys(gym).some(key=>cfg[key]!==gym[key]))
+        return toast('Couldn’t confirm the saved gym. Check the pin and try saving again.')
+    } catch {
+      return toast('Couldn’t save your gym. Your pin is still here. Try again.')
+    }
     close()
     if(enabled && !['active','pending','scheduled'].includes(state.status)) tracking()
     else toast('Gym saved')
@@ -699,7 +720,7 @@ function handle(command,trigger) {
     case 'health':modal('Tracking status','<div id="trackingStatus">'+trackingDetails()+'</div>');break
     case 'tracking':tracking();break
     case 'resume':
-      if(!Number.isFinite(cfg.lat)||!Number.isFinite(cfg.lng)) return gymForm()
+      if(!hasGymPin(cfg)) return gymForm()
       close()
       save({...cfg,enabled:true})
       if(['precise','background','gps','error'].includes(state.status)) tracking()
@@ -807,4 +828,4 @@ document.addEventListener('visibilitychange',()=>{
   if(!document.hidden && (!native || key(new Date())!==today)) refresh()
 })
 refresh()
-handoff($('#boot'))
+launchLogo($('#boot'),native)

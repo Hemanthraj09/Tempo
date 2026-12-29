@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp" android:viewportWidth="144" android:viewportHeight="144">
+    <!-- Same centered 80 x 64 mark as the first frame in web/index.html. -->
+    <group android:translateX="52" android:translateY="56">
+        <path android:fillColor="#FC5028"
+            android:pathData="M0,30 L6,14 h8 L8,30 z M11,30 L20,6 h8 l-9,24 z M22,30 L33,1 h7 L30,30 z"/>
+    </group>
+</vector>

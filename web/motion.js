@@ -85,7 +85,28 @@ export function motion(native){
   return {popup,dismiss}
 }
 
-// The placeholder is removed as soon as its data or first map tiles are ready.
+// The first WebView navigation carries a one-shot flag. Account reloads reuse the clean URL.
+export function launchLogo(el,native){
+  const launch=location.hash==='#launch'
+  if(native && launch) history.replaceState(null,'',location.pathname+location.search)
+  if((native && !launch) || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches){
+    el.remove()
+    return
+  }
+  function finish(){
+    clearTimeout(fallback)
+    document.removeEventListener('visibilitychange',finish)
+    el.remove()
+  }
+  const fallback=setTimeout(finish,1200)
+  document.addEventListener('visibilitychange',finish)
+  el.addEventListener('animationend',event=>{
+    if(event.target===el) finish()
+  })
+  el.classList.add('play')
+}
+
+// Remove the map placeholder when the first tiles are ready.
 export function handoff(el){
   if(!el || el.dataset.done) return
   el.dataset.done='true'
